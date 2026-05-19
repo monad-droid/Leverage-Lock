@@ -23,9 +23,8 @@ Three independent layers of defense:
 2. Toggle **Developer mode** on (top-right).
 3. Click **Load unpacked** and select this directory.
 4. Open `https://app.hyperliquid.xyz`.
-5. Click the toolbar icon to set your max (1x–5x). The badge shows the
-   active cap (e.g. `1x` green); it briefly turns red `!` when a block
-   fires.
+5. Click the toolbar icon to set your max (1x–3x; hard ceiling). The
+   badge is normally empty and briefly turns red `!` when a block fires.
 
 ## File layout
 
@@ -76,10 +75,12 @@ update `clampLeverageInObject(...)`.
 
 ## Notes
 
-- The `5x` upper bound on the popup slider is intentional — this extension is
-  for preventing yourself from running up high leverage, not for letting you
-  configure 50x. Change the `max` attribute on `popup.html` and the bound in
-  `popup.js` if you need a different ceiling.
+- The popup slider has a **hard ceiling of 3x** — both the UI input
+  (`popup.html` `max="3"`, `popup.js` clamps to `[1,3]`) and the content
+  script (`content.js` re-clamps anything read from storage to `Math.min(n, 3)`).
+  This is intentional: the extension is for keeping you off high leverage,
+  not for letting you opt back into 50x via the popup. Raising the ceiling
+  requires editing both files deliberately.
 - The overlay blocks drag and click on the slider only; the underlying input
   is still clamped, so if a different input (e.g. number field) is changed
   via keyboard, the event interceptor catches it.

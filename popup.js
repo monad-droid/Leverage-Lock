@@ -16,11 +16,17 @@ function render(val) {
 async function load() {
   const { maxLeverage } = await chrome.storage.sync.get({ maxLeverage: 1 });
   const n = Number(maxLeverage);
-  render(Number.isFinite(n) && n >= 1 ? n : 1);
+  // Clamp into [1, 3] for display in case storage holds a stale higher value.
+  const clamped = Number.isFinite(n) && n >= 1 ? Math.min(n, 3) : 1;
+  if (clamped !== n) {
+    await chrome.storage.sync.set({ maxLeverage: clamped });
+  }
+  render(clamped);
 }
 
 async function save(val) {
-  const n = Math.max(1, Math.min(5, Number(val) || 1));
+  // Hard ceiling: 3x. Clamp regardless of what the input emits.
+  const n = Math.max(1, Math.min(3, Number(val) || 1));
   await chrome.storage.sync.set({ maxLeverage: n });
   render(n);
 }

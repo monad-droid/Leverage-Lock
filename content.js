@@ -31,7 +31,9 @@ async function loadMax() {
   try {
     const { maxLeverage } = await chrome.storage.sync.get({ maxLeverage: 1 });
     const n = Number(maxLeverage);
-    MAX_LEVERAGE = Number.isFinite(n) && n >= 1 ? n : 1;
+    // Hard ceiling: never honor anything above 3x, even if storage was tampered with.
+    const clamped = Number.isFinite(n) && n >= 1 ? Math.min(n, 3) : 1;
+    MAX_LEVERAGE = clamped;
   } catch (e) {
     MAX_LEVERAGE = 1;
   }
@@ -42,7 +44,8 @@ async function loadMax() {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "sync" && changes.maxLeverage) {
     const next = Number(changes.maxLeverage.newValue);
-    MAX_LEVERAGE = Number.isFinite(next) && next >= 1 ? next : 1;
+    // Hard ceiling of 3 — refuse to honor anything higher.
+    MAX_LEVERAGE = Number.isFinite(next) && next >= 1 ? Math.min(next, 3) : 1;
     log("max leverage updated:", MAX_LEVERAGE);
     postToPage({ type: "LL_SET_MAX", max: MAX_LEVERAGE });
     // Re-scan and re-clamp every watched input under the new max.
