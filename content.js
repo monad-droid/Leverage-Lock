@@ -11,7 +11,9 @@ const LOG = "[LeverageLock]";
 let MAX_LEVERAGE = 1;
 let observer = null;
 const overlayed = new WeakSet();
-const watched = new WeakSet();
+// Map<HTMLElement, () => void> — clamp callback per watched input so we can
+// re-clamp on settings changes / late React updates.
+const watched = new Map();
 
 function log(...args) {
   console.log(LOG, ...args);
@@ -43,8 +45,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
     MAX_LEVERAGE = Number.isFinite(next) && next >= 1 ? next : 1;
     log("max leverage updated:", MAX_LEVERAGE);
     postToPage({ type: "LL_SET_MAX", max: MAX_LEVERAGE });
-    // Re-scan in case the new max requires clamping the current UI.
+    // Re-scan and re-clamp every watched input under the new max.
     scanAndClamp(document);
+    for (const [el, clamp] of watched) {
+      if (document.contains(el)) clamp("settings change");
+      else watched.delete(el);
+    }
   }
 });
 
@@ -236,23 +242,39 @@ function placeOverlay(el) {
 
 function watchInput(el) {
   if (watched.has(el)) return;
-  watched.add(el);
 
-  const clamp = () => {
+  const clamp = (reason) => {
     const v = Number(el.value);
     if (Number.isFinite(v) && v > MAX_LEVERAGE) {
-      log("clamping input from", v, "to", MAX_LEVERAGE);
+      log(`clamping input (${reason}) from ${v} to ${MAX_LEVERAGE}`);
       setNativeValue(el, MAX_LEVERAGE);
-      chrome.runtime.sendMessage({ type: "LL_BLOCKED", source: "input", detail: { from: v, to: MAX_LEVERAGE } }).catch(() => {});
+      chrome.runtime.sendMessage({ type: "LL_BLOCKED", source: "input", detail: { from: v, to: MAX_LEVERAGE, reason } }).catch(() => {});
     }
   };
 
-  el.addEventListener("input", clamp, true);
-  el.addEventListener("change", clamp, true);
-  el.addEventListener("blur", clamp, true);
+  watched.set(el, clamp);
 
-  // Initial clamp.
-  clamp();
+  el.addEventListener("input", () => clamp("input event"), true);
+  el.addEventListener("change", () => clamp("change event"), true);
+  el.addEventListener("blur", () => clamp("blur event"), true);
+
+  // Attribute mutations (some React libs set value as an attribute).
+  try {
+    const attrObs = new MutationObserver(() => clamp("attribute mutation"));
+    attrObs.observe(el, { attributes: true, attributeFilter: ["value", "aria-valuenow", "max"] });
+  } catch (_) {}
+
+  // Initial clamp + scheduled re-clamps. React often populates the slider
+  // asynchronously after the modal opens (e.g. fetches the current setting
+  // server-side), so a one-shot initial clamp can miss it. We re-check at
+  // several intervals over ~3s to catch the late update.
+  clamp("initial");
+  [50, 150, 400, 800, 1500, 3000].forEach((ms) =>
+    setTimeout(() => {
+      if (document.contains(el)) clamp(`+${ms}ms`);
+      else watched.delete(el);
+    }, ms)
+  );
 }
 
 function scanAndClamp(root) {
