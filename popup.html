@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Leverage Lock</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="lockmark" id="lockmark">LOCKED</div>
+      <h1>Leverage Lock</h1>
+    </header>
+
+    <section class="control">
+      <label for="max">Max leverage</label>
+      <div class="row">
+        <input type="range" id="max" min="1" max="5" step="1" value="1" />
+        <output id="maxOut">1x</output>
+      </div>
+      <div class="ticks">
+        <span>1x</span><span>2x</span><span>3x</span><span>4x</span><span>5x</span>
+      </div>
+    </section>
+
+    <section class="status">
+      <div class="line"><span class="dot" id="dot"></span><span id="statusText">Idle</span></div>
+      <div class="line muted" id="hint">Open app.hyperliquid.xyz in a tab.</div>
+    </section>
+
+    <footer>
+      <small>Changes save automatically.</small>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
