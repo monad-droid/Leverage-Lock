@@ -1,5 +1,5 @@
 // Leverage Lock — background service worker.
-// Maintains the action badge: green "Nx" while locked, briefly red on a block event.
+// Idle: no badge text. Briefly shows red "!" on a block event.
 
 const DEFAULT_MAX = 1;
 const BLOCK_FLASH_MS = 2500;
@@ -16,20 +16,15 @@ async function getMax() {
 }
 
 async function paintBadge(tabId) {
-  const max = await getMax();
-  const text = `${max}x`;
+  // Idle state: clear the badge entirely.
   if (tabId == null) {
-    await chrome.action.setBadgeBackgroundColor({ color: GREEN });
-    await chrome.action.setBadgeText({ text });
+    await chrome.action.setBadgeText({ text: "" });
   } else {
-    await chrome.action.setBadgeBackgroundColor({ tabId, color: GREEN });
-    await chrome.action.setBadgeText({ tabId, text });
+    await chrome.action.setBadgeText({ tabId, text: "" });
   }
 }
 
 async function flashBlocked(tabId) {
-  const max = await getMax();
-  const text = `${max}x`;
   await chrome.action.setBadgeBackgroundColor({ tabId, color: RED });
   await chrome.action.setBadgeText({ tabId, text: "!" });
 
@@ -39,8 +34,7 @@ async function flashBlocked(tabId) {
   const timer = setTimeout(async () => {
     flashTimers.delete(tabId);
     try {
-      await chrome.action.setBadgeBackgroundColor({ tabId, color: GREEN });
-      await chrome.action.setBadgeText({ tabId, text });
+      await chrome.action.setBadgeText({ tabId, text: "" });
     } catch (_) {
       // Tab may have closed.
     }
